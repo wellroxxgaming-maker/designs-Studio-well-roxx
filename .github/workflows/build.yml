@@ -23,10 +23,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor & Prepare Web Files
+      - name: Prepare Web Files & Capacitor
         run: |
+          mkdir -p www
+          cp index.html www/
+          if [ -f "manifest.json" ]; then cp manifest.json www/; fi
           npm install
-          npm run build
           npx cap init "WELL ROXX Design Studio" "com.wellroxx.designstudio" --web-dir www
           npx cap add android
           npx cap sync android
