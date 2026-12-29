@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="manifest" href="manifest.json" />
+  <title>WELL ROXX Design Studio - AI 3D & Graphics Engine</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #12141a;
+      color: #e6e9ef;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #orientation-lock {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #0b0d11;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      flex-direction: column;
+      gap: 10px;
+      padding: 20px;
+    }
+    @media (orientation: portrait) { #orientation-lock { display: flex; } }
+
+    .topbar {
+      height: 38px;
+      background: #181b23;
+      border-bottom: 1px solid #2b303c;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      font-size: 11px;
+      z-index: 30;
+    }
+    .brand { font-weight: 800; color: #ff6b4a; letter-spacing: 0.4px; margin-right: 8px; }
+    .top-group { display: flex; align-items: center; gap: 5px; overflow-x: auto; }
+
+    button, .file-btn {
+      background: #252a36;
+      color: #e6e9ef;
+      border: 1px solid #383f50;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    button:active, .file-btn:active { background: #343b4a; }
+    button.active { background: #2c5d87; border-color: #4da3ff; color: #fff; }
+    button.ai-btn { background: #6e40c9; border-color: #a371f7; color: #fff; }
+    button.export-btn { background: #1f6b3b; border-color: #3fb950; color: #fff; }
+    button.danger { background: #7a2626; border-color: #c94444; color: #fff; }
+
+    .studio-layout { flex: 1; display: flex; flex-direction: row; overflow: hidden; }
+
+    .parts-panel {
+      width: 155px;
+      background: #181b23;
+      border-right: 1px solid #2b303c;
+      display: flex;
+      flex-direction: column;
+      z-index: 15;
+    }
+    .panel-title {
+      background: #20242e;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #9ba3b4;
+      border-bottom: 1px solid #2b303c;
+      display: flex;
+      justify-content: space-between;
+    }
+    .parts-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .part-item {
+      padding: 5px 6px;
+      font-size: 10px;
+      border-radius: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #cfd4df;
+    }
+    .part-item:hover { background: #252a36; }
+    .part-item.selected { background: #c2410c; color: #fff; font-weight: 600; }
+
+    .viewport-wrap { flex: 1; position: relative; overflow: hidden; background: #0f1116; }
+    #viewport { width: 100%; height: 100%; display: block; touch-action: none; transition: filter 0.1s linear; }
+
+    #toast {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 27, 35, 0.95);
+      border: 1px solid #ff6b4a;
+      color: #fff;
+      padding: 5px 14px;
+      border-radius: 14px;
+      font-size: 10px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 25;
+    }
+    #toast.show { opacity: 1; }
+
+    .inspector {
+      width: 245px;
+      background: #181b23;
+      border-left: 1px solid #2b303c;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 15;
+    }
+    .section {
+      padding: 8px;
+      border-bottom: 1px solid #262b36;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .section h4 {
+      font-size: 9px;
+      color: #ff6b4a;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .vec-row {
+      display: grid;
+      grid-template-columns: 32px 1fr 1fr 1fr;
+      gap: 3px;
+      align-items: center;
+      font-size: 9px;
+      color: #9ba3b4;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .slider-row { display: flex; flex-direction: column; gap: 2px; }
+    .slider-label { display: flex; justify-content: space-between; font-size: 9px; color: #b5bcc9; }
+    input[type="range"] { width: 100%; accent-color: #ff6b4a; height: 4px; }
+    input[type="number"], input[type="text"], input[type="password"], textarea {
+      background: #0f1116;
+      border: 1px solid #383f50;
+      color: #fff;
+      padding: 4px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      width: 100%;
+    }
+    input[type="color"] { width: 100%; height: 22px; border: none; background: transparent; cursor: pointer; }
+    input[type="file"] { display: none; }
+    .hidden { display: none !important; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <div id="orientation-lock">
+    <div style="font-size:32px;">📱↻</div>
+    <h3>Rotate to Landscape Mode</h3>
+    <p style="font-size:12px; color:#9ba3b4;">WELL ROXX Design Studio runs exclusively in Landscape mode.</p>
+  </div>
+
+  <div class="topbar">
+    <div class="top-group">
+      <div class="brand">WELL ROXX DESIGN STUDIO</div>
+      <button id="togglePartsBtn" class="active">Parts</button>
+      <button id="modeMoveBtn" class="active">✋ Move Part</button>
+      <button id="modeOrbitBtn">🎥 Camera</button>
+    </div>
+    <div class="top-group">
+      <label class="file-btn">🧊 Import .GLB<input type="file" id="glbInput" accept=".glb,.gltf" /></label>
+      <button id="screenshotBtn">📸 Render</button>
+      <button id="exportGlbBtn" class="export-btn">💾 Export .GLB</button>
+      <button id="toggleInsBtn" class="active">Studio</button>
+    </div>
+  </div>
+
+  <div class="studio-layout">
+    <div class="parts-panel" id="partsPanel">
+      <div class="panel-title"><span>Parts</span><span id="partCount">0</span></div>
+      <div style="padding:4px; display:grid; grid-template-columns:1fr 1fr; gap:3px; border-bottom:1px solid #2b303c;">
+        <button data-prim="box">⬛ Box</button>
+        <button data-prim="cylinder">🛢 Cyl</button>
+        <button data-prim="cone">▲ Cone</button>
+        <button data-prim="sphere">● Sphere</button>
+        <button data-prim="plane">▭ Plane</button>
+        <button id="delPartBtn" class="danger">Del</button>
+      </div>
+      <div class="parts-list" id="partsList"></div>
+    </div>
+
+    <div class="viewport-wrap">
+      <canvas id="viewport"></canvas>
+      <div id="toast">WELL ROXX Design Studio Ready</div>
+    </div>
+
+    <div class="inspector" id="inspectorPanel">
+      <div class="section">
+        <h4>Gemini AI Photo → 3D Studio</h4>
+        <input type="password" id="geminiKey" placeholder="Paste Gemini API Key..." />
+        <label class="file-btn ai-btn" style="justify-content:center; padding:6px;">
+          📷 Upload Photo & Auto-Build 3D
+          <input type="file" id="aiPhotoInput" accept="image/*" />
+        </label>
+        <div id="aiStatus" style="font-size:9px; color:#9ba3b4;">Uploads photo → Gemini creates separate 3D parts & materials.</div>
+      </div>
+
+      <div class="section">
+        <h4>Transform (<span id="selPartName">None</span>)</h4>
+        <div class="vec-row"><span>Pos</span><input type="number" id="posX" step="0.2" /><input type="number" id="posY" step="0.2" /><input type="number" id="posZ" step="0.2" /></div>
+        <div class="vec-row"><span>Rot°</span><input type="number" id="rotX" step="15" /><input type="number" id="rotY" step="15" /><input type="number" id="rotZ" step="15" /></div>
+        <div class="vec-row"><span>Scale</span><input type="number" id="scaX" step="0.1" /><input type="number" id="scaY" step="0.1" /><input type="number" id="scaZ" step="0.1" /></div>
+        <button id="dupPartBtn" style="justify-content:center;">📄 Duplicate Part</button>
+      </div>
+
+      <div class="section">
+        <h4>Material & HQ Texture</h4>
+        <div class="grid-2" style="align-items:center;">
+          <input type="color" id="partColor" value="#4da3ff" />
+          <label class="file-btn" style="justify-content:center;">🖼 Apply Photo Tex<input type="file" id="texInput" accept="image/*" /></label>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Roughness</span><span id="valRough">0.5</span></div>
+          <input type="range" id="roughSlider" min="0" max="1" step="0.05" value="0.5" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Metalness</span><span id="valMetal">0.1</span></div>
+          <input type="range" id="metalSlider" min="0" max="1" step="0.05" value="0.1" />
+        </div>
+      </div>
+
+      <div class="section">
+        <h4>Live Graphics & Lighting</h4>
+        <div class="slider-row"><div class="slider-label"><span>Brightness</span><span id="valBright">100%</span></div><input type="range" id="brightSlider" min="50" max="160" value="100" /></div>
+        <div class="slider-row"><div class="slider-label"><span>Contrast</span><span id="valContrast">100%</span></div><input type="range" id="contrastSlider" min="50" max="170" value="100" /></div>
+        <div class="slider-row"><div class="slider-label"><span>Saturation</span><span id="valSat">100%</span></div><input type="range" id="satSlider" min="0" max="200" value="100" /></div>
+        <div class="slider-row"><div class="slider-label"><span>HDR Exposure</span><span id="valExp">1.0</span></div><input type="range" id="expSlider" min="0.4" max="2.2" step="0.05" value="1.0" /></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    if (screen.orientation && screen.orientation.lock) { screen.orientation.lock('landscape').catch(() => {}); }
+
+    const toastEl = document.getElementById('toast');
+    function showToast(msg, d = 2200) {
+      toastEl.textContent = msg; toastEl.classList.add('show');
+      clearTimeout(toastEl._t); toastEl._t = setTimeout(() => toastEl.classList.remove('show'), d);
+    }
+
+    const canvas = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161922);
+
+    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
+    camera.position.set(6, 4.5, 8);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.GridHelper(24, 24, 0x3b4252, 0x20242e));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.5);
+    keyLight.position.set(8, 12, 8); keyLight.castShadow = true; scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x4da3ff, 0.7);
+    rimLight.position.set(-8, 6, -6); scene.add(rimLight);
+
+    const parts = [];
+    let selectedPart = null;
+    let mode = 'move';
+    let isDragging = false;
+    let idSeq = 1;
+
+    const selBox = new THREE.BoxHelper(new THREE.Mesh(), 0xff6b4a);
+    selBox.visible = false; scene.add(selBox);
+
+    function addPart(prim, name = null, opts = {}) {
+      let geo;
+      if (prim === 'cylinder') geo = new THREE.CylinderGeometry(opts.w||0.8, opts.w||0.8, opts.h||2, 24);
+      else if (prim === 'cone') geo = new THREE.ConeGeometry(opts.w||1, opts.h||2, 16);
+      else if (prim === 'sphere') geo = new THREE.SphereGeometry(opts.w||1, 24, 16);
+      else if (prim === 'plane') geo = new THREE.PlaneGeometry(opts.w||3, opts.d||3);
+      else geo = new THREE.BoxGeometry(opts.w||2, opts.h||2, opts.d||2);
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: opts.color || '#4da3ff',
+        roughness: opts.roughness ?? 0.5,
+        metalness: opts.metalness ?? 0.1,
+        side: prim === 'plane' ? THREE.DoubleSide : THREE.FrontSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.name = name || `${prim}_${idSeq++}`;
+      mesh.userData = { isStudioPart: true, prim };
+      mesh.position.set(opts.x ?? 0, opts.y ?? ((opts.h||2)/2), opts.z ?? 0);
+      if (opts.rx) mesh.rotation.x = opts.rx;
+      if (opts.ry) mesh.rotation.y = opts.ry;
+
+      scene.add(mesh);
+      parts.push(mesh);
+      selectPart(mesh);
+      return mesh;
+    }
+
+    function selectPart(obj) {
+      selectedPart = obj;
+      if (!obj) {
+        selBox.visible = false;
+        document.getElementById('selPartName').textContent = 'None';
+        refreshPartsList();
+        return;
+      }
+      selBox.setFromObject(obj); selBox.visible = true;
+      document.getElementById('selPartName').textContent = obj.name;
+      syncInspector();
+      refreshPartsList();
+    }
+
+    function syncInspector() {
+      if (!selectedPart) return;
+      posX.value = selectedPart.position.x.toFixed(2);
+      posY.value = selectedPart.position.y.toFixed(2);
+      posZ.value = selectedPart.position.z.toFixed(2);
+      rotX.value = THREE.MathUtils.radToDeg(selectedPart.rotation.x).toFixed(0);
+      rotY.value = THREE.MathUtils.radToDeg(selectedPart.rotation.y).toFixed(0);
+      rotZ.value = THREE.MathUtils.radToDeg(selectedPart.rotation.z).toFixed(0);
+      scaX.value = selectedPart.scale.x.toFixed(2);
+      scaY.value = selectedPart.scale.y.toFixed(2);
+      scaZ.value = selectedPart.scale.z.toFixed(2);
+      if (selectedPart.material && selectedPart.material.color) {
+        partColor.value = '#' + selectedPart.material.color.getHexString();
+      }
+    }
+
+    function refreshPartsList() {
+      const list = document.getElementById('partsList'); list.innerHTML = '';
+      partCount.textContent = parts.length;
+      parts.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'part-item' + (p === selectedPart ? ' selected' : '');
+        div.textContent = p.name;
+        div.onclick = () => selectPart(p);
+        list.appendChild(div);
+      });
+    }
+
+    ['posX','posY','posZ','rotX','rotY','rotZ','scaX','scaY','scaZ'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        if (!selectedPart) return;
+        selectedPart.position.set(parseFloat(posX.value)||0, parseFloat(posY.value)||0, parseFloat(posZ.value)||0);
+        selectedPart.rotation.set(THREE.MathUtils.degToRad(parseFloat(rotX.value)||0), THREE.MathUtils.degToRad(parseFloat(rotY.value)||0), THREE.MathUtils.degToRad(parseFloat(rotZ.value)||0));
+        selectedPart.scale.set(Math.max(0.05, parseFloat(scaX.value)||1), Math.max(0.05, parseFloat(scaY.value)||1), Math.max(0.05, parseFloat(scaZ.value)||1));
+        selBox.setFromObject(selectedPart);
+      });
+    });
+
+    partColor.addEventListener('input', (e) => {
+      if (selectedPart && selectedPart.material) selectedPart.material.color.set(e.target.value);
+    });
+    roughSlider.addEventListener('input', (e) => {
+      valRough.textContent = e.target.value;
+      if (selectedPart && selectedPart.material) selectedPart.material.roughness = parseFloat(e.target.value);
+    });
+    metalSlider.addEventListener('input', (e) => {
+      valMetal.textContent = e.target.value;
+      if (selectedPart && selectedPart.material) selectedPart.material.metalness = parseFloat(e.target.value);
+    });
+
+    texInput.addEventListener('change', (e) => {
+      const f = e.target.files[0]; if (!f || !selectedPart) return;
+      new THREE.TextureLoader().load(URL.createObjectURL(f), (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        selectedPart.material.map = tex;
+        selectedPart.material.needsUpdate = true;
+        showToast(`HQ Texture applied: ${f.name}`);
+      });
+    });
+
+    function updateFilters() {
+      canvas.style.filter = `brightness(${brightSlider.value}%) contrast(${contrastSlider.value}%) saturate(${satSlider.value}%)`;
+      valBright.textContent = `${brightSlider.value}%`;
+      valContrast.textContent = `${contrastSlider.value}%`;
+      valSat.textContent = `${satSlider.value}%`;
+    }
+    ['brightSlider','contrastSlider','satSlider'].forEach(id => document.getElementById(id).addEventListener('input', updateFilters));
+    expSlider.addEventListener('input', (e) => { renderer.toneMappingExposure = parseFloat(e.target.value); valExp.textContent = e.target.value; });
+
+    const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0,1,0),0), hit = new THREE.Vector3();
+    function getNDC(e) { const r = canvas.getBoundingClientRect(); pointer.x = ((e.clientX - r.left)/r.width)*2-1; pointer.y = -((e.clientY - r.top)/r.height)*2+1; }
+    canvas.addEventListener('pointerdown', (e) => {
+      if (mode !== 'move') return; getNDC(e); raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(parts, true);
+      if (hits.length > 0) {
+        let o = hits[0].object; while (o && !o.userData?.isStudioPart) o = o.parent;
+        if (o) { selectPart(o); isDragging = true; controls.enabled = false; }
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!isDragging || !selectedPart || mode !== 'move') return; getNDC(e); raycaster.setFromCamera(pointer, camera);
+      if (raycaster.ray.intersectPlane(plane, hit)) {
+        selectedPart.position.x = Math.round(hit.x * 4) / 4;
+        selectedPart.position.z = Math.round(hit.z * 4) / 4;
+        selBox.setFromObject(selectedPart); syncInspector();
+      }
+    });
+    canvas.addEventListener('pointerup', () => { isDragging = false; controls.enabled = true; });
+
+    document.querySelectorAll('[data-prim]').forEach(b => b.onclick = () => addPart(b.dataset.prim));
+    modeMoveBtn.onclick = () => { mode = 'move'; modeMoveBtn.classList.add('active'); modeOrbitBtn.classList.remove('active'); };
+    modeOrbitBtn.onclick = () => { mode = 'orbit'; modeOrbitBtn.classList.add('active'); modeMoveBtn.classList.remove('active'); };
+    dupPartBtn.onclick = () => {
+      if (!selectedPart) return;
+      const c = selectedPart.clone(); c.material = selectedPart.material.clone();
+      c.name = `${selectedPart.name}_copy`; c.position.x += 1.5;
+      scene.add(c); parts.push(c); selectPart(c);
+    };
+    delPartBtn.onclick = () => {
+      if (!selectedPart) return;
+      scene.remove(selectedPart); parts.splice(parts.indexOf(selectedPart), 1); selectPart(null);
+    };
+    togglePartsBtn.onclick = (e) => { partsPanel.classList.toggle('hidden'); e.target.classList.toggle('active'); resize(); };
+    toggleInsBtn.onclick = (e) => { inspectorPanel.classList.toggle('hidden'); e.target.classList.toggle('active'); resize(); };
+
+    document.getElementById('glbInput').addEventListener('change', (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      new GLTFLoader().load(URL.createObjectURL(f), (gltf) => {
+        const g = gltf.scene; g.name = f.name; g.userData = { isStudioPart: true };
+        scene.add(g); parts.push(g); selectPart(g); showToast(`Imported: ${f.name}`);
+      });
+    });
+    exportGlbBtn.onclick = () => {
+      if (!parts.length) { showToast("No parts to export!"); return; }
+      const grp = new THREE.Group(); parts.forEach(p => grp.add(p.clone()));
+      new GLTFExporter().parse(grp, (res) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([res], { type: 'model/gltf-binary' }));
+        a.download = `wellroxx_asset_${Date.now()}.glb`; a.click();
+        showToast("Exported .GLB for Game Engine!");
+      }, () => showToast("Export failed"), { binary: true });
+    };
+    screenshotBtn.onclick = () => {
+      renderer.render(scene, camera);
+      const a = document.createElement('a'); a.download = `wellroxx_design_${Date.now()}.png`; a.href = canvas.toDataURL('image/png'); a.click();
+    };
+
+    document.getElementById('aiPhotoInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      const key = document.getElementById('geminiKey').value.trim();
+      if (!file || !key) { aiStatus.textContent = "Enter Gemini API Key first."; return; }
+      aiStatus.textContent = "Gemini is analyzing photo into 3D parts...";
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [
+                { text: `Analyze this photo and break it down into separate 3D primitive parts so it looks like the object/building in the photo. Return ONLY a raw JSON array of parts: [{"name":"Body","prim":"box","w":3,"h":2,"d":2,"x":0,"y":1,"z":0,"color":"#d0d0d0","roughness":0.6,"metalness":0.1}]. Valid prim values: box, cylinder, cone, sphere, plane.` },
+                { inline_data: { mime_type: file.type, data: reader.result.split(',')[1] } }
+              ]}]
+            })
+          });
+          const data = await res.json();
+          const specList = JSON.parse((data.candidates?.[0]?.content?.parts?.[0]?.text || "[]").replace(/```json|```/g, '').trim());
+          specList.forEach(s => addPart(s.prim || 'box', s.name, s));
+          aiStatus.textContent = `Generated ${specList.length} editable 3D parts!`;
+          showToast("AI 3D Model Built!");
+        } catch {
+          aiStatus.textContent = "AI generation failed. Check API key.";
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    addPart('box', 'Studio_Cube', { w: 2, h: 2, d: 2, x: 0, y: 1, z: 0, color: '#4da3ff' });
+
+    function resize() {
+      const p = canvas.parentElement;
+      renderer.setSize(p.clientWidth, p.clientHeight, false);
+      camera.aspect = p.clientWidth / p.clientHeight;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize); resize();
+    function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); }
+    animate();
+  </script>
+</body>
+</html>
